@@ -19,6 +19,7 @@ mutation ConfigureOpenIdConnect(
         { name: "user_info_url", value: $userInfoUrl }
         { name: "use_oauth_scope_permissions", value: "true" }
         { name: "oauth_logout_url", value: "" }
+        { name: "audience", value: "saleor" }
       ]
     }
   ) {
