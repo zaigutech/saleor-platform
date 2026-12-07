@@ -20,8 +20,10 @@ Keycloak 里的同一个用户，用同一个账号和密码登录 EOS、Saleor 
 
 超级管理员首次经 Keycloak 登录时，Saleor 按邮箱认领用 `createsuperuser` 建的同邮箱超级管理员（见
 [部署流程](deploy.md#2-创建超级管理员)），把它绑定到 Keycloak 用户并作废它在 Saleor 里的本地密码，此后只能经
-Keycloak 登录。`saleor:*` scope 由 keycloak 仓库的 `provision-eos.sh` 建在 `saleor-dashboard` client 上，只授予持有
-realm 角色 `saleor-admin` 的用户，即超级管理员；其他 Keycloak 用户经 SSO 登录只会得到无后台权限的普通账号。
-`audience` 不配：storefront 送来的 Keycloak token 不带 `saleor:*` scope，也就不会被当作 staff。
+Keycloak 登录。`saleor:*` scope 由 keycloak 仓库的 `provision-eos.sh` 建好，挂在 `saleor-dashboard` client（可选，Dashboard
+登录时请求）和 eweb 的 `eweb` client（默认，eweb 后台的仪表盘用它的 token 直接读 Saleor）上，只授予持有 realm 角色
+`saleor-admin` 的用户，即超级管理员；其他 Keycloak 用户经 SSO 登录只会得到无后台权限的普通账号。
+`audience` 不配：插件按 scope 认 staff，不看 token 来自哪个 client；storefront 和其他用户的 token 不带 `saleor:*`
+scope，也就不会被当作 staff。
 
 > **生产环境**：两个 Keycloak 地址的设置见 [部署流程](deploy.md#5-初始化)。
