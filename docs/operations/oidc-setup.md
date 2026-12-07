@@ -15,6 +15,7 @@ Keycloak 里的同一个用户，用同一个账号和密码登录 EOS、Saleor 
 | `user_info_url` | Keycloak userinfo 地址，Saleor 用它取用户信息 |
 | `use_oauth_scope_permissions` | `true`：Dashboard 会话的 staff 身份和后台权限只来自 Keycloak 授予的 `saleor:staff`、`saleor:<权限>` scope。关掉时插件把所有经 SSO 登录的用户当作非 staff，超级管理员也进不了 Dashboard |
 | `oauth_logout_url` | 留空 |
+| `audience` | `saleor`。插件只在 Keycloak token 的 `aud` 含它时才按 `saleor:*` scope 认 staff；Keycloak 的 `saleor:staff` scope 把它加进 `aud`（keycloak 仓库的 `provision-eos.sh`） |
 
 `KEYCLOAK_URL_FOR_SALEOR` 本地默认是 docker 网关 `172.17.0.1` 上的 8081 端口：插件的 URL 校验不接受 `keycloak` 这样的单段主机名。
 
@@ -23,7 +24,7 @@ Keycloak 里的同一个用户，用同一个账号和密码登录 EOS、Saleor 
 Keycloak 登录。`saleor:*` scope 由 keycloak 仓库的 `provision-eos.sh` 建好，挂在 `saleor-dashboard` client（可选，Dashboard
 登录时请求）和 eweb 的 `eweb` client（默认，eweb 后台的仪表盘用它的 token 直接读 Saleor）上，只授予持有 realm 角色
 `saleor-admin` 的用户，即超级管理员；其他 Keycloak 用户经 SSO 登录只会得到无后台权限的普通账号。
-`audience` 不配：插件按 scope 认 staff，不看 token 来自哪个 client；storefront 和其他用户的 token 不带 `saleor:*`
-scope，也就不会被当作 staff。
+插件按 scope 和 `aud` 认 staff，不看 token 来自哪个 client；storefront 和其他用户的 token 不带 `saleor:*` scope，`aud`
+也没有 `saleor`，不会被当作 staff。
 
 > **生产环境**：两个 Keycloak 地址的设置见 [部署流程](deploy.md#5-初始化)。
