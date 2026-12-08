@@ -28,6 +28,11 @@ services:
     volumes:
       - ./saleor-settings/settings_fork.py:/app/saleor/settings_fork.py:ro
 
+  saleor-dashboard:
+    # 只绑定服务器本机，通过 SSH 隧道（ssh -L 9000:127.0.0.1:9000 <服务器>）访问
+    ports: !override
+      - 127.0.0.1:9000:80
+
   saleor-worker:
     environment:
       <<: *production-env
