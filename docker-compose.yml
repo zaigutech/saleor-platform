@@ -1,6 +1,6 @@
 services:
   saleor-api:
-    image: ghcr.nju.edu.cn/saleor/saleor:3.23
+    image: ghcr.io/saleor/saleor:3.23
     ports:
       - 8000:8000
     restart: unless-stopped
@@ -18,13 +18,13 @@ services:
       - ALLOWED_HOSTS=localhost,127.0.0.1,saleor-api
 
   saleor-dashboard:
-    image: ghcr.nju.edu.cn/saleor/saleor-dashboard:3.23
+    image: ghcr.io/saleor/saleor-dashboard:3.23
     ports:
       - 9000:80
     restart: unless-stopped
 
   saleor-worker:
-    image: ghcr.nju.edu.cn/saleor/saleor:3.23
+    image: ghcr.io/saleor/saleor:3.23
     command: celery -A saleor --app=saleor.celeryconf:app worker --loglevel=info -B
     restart: unless-stopped
     env_file:
