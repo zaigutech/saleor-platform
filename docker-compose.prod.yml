@@ -23,7 +23,7 @@ services:
       - 127.0.0.1:8000:8000
     environment:
       <<: *production-env
-      # saleor-api 是同一网络里的容器（如 eos）用的服务名，localhost 是服务器本机（如 provision-eos.sh）。
+      # saleor-api 是同一网络里的容器（如 eos）用的服务名，localhost 是服务器本机。
       ALLOWED_HOSTS: commerce.zaigu.com,saleor-api,localhost,127.0.0.1
     volumes:
       - ./saleor-settings/settings_fork.py:/app/saleor/settings_fork.py:ro
