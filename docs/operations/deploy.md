@@ -32,11 +32,8 @@ docker compose up
 `dummy-payment-app`（随 `docker compose up` 启动，所有支付直接返回成功）。旧 Payments API 的 Dummy
 插件已由 [`saleor-settings/settings_fork.py`](../../saleor-settings/settings_fork.py) 去掉，不用处理。
 
-服务启动后安装并启用它，权限（`HANDLE_PAYMENTS`）取自它的 manifest：
-
-```bash
-docker compose exec -T saleor-api python3 manage.py install_app --activate --quiet http://dummy-payment-app.local:3000/api/manifest
-```
+deploy-compose 的 `saleor_eos` 角色在本地（`inventory/dev` 的 `saleor_eos_manifest_apps`）安装并启用它，权限
+（`HANDLE_PAYMENTS`）取自它的 manifest；已装过的按 manifest 声明的 identifier 认出，不会重复安装。
 
 > **生产环境**：
 >
@@ -48,7 +45,7 @@ docker compose exec -T saleor-api python3 manage.py install_app --activate --qui
 
 EOS 需要的 Saleor 配置不在本仓库里做：deploy-compose 的 `saleor_eos` 角色用它的 `zaigu.eos` 模块（Saleor GraphQL API，以及
 GraphQL 做不到的部分用 Saleor ORM）声明，每次执行都收敛到声明状态。生产由 deploy-compose 的 `site.yml` 执行；开发环境由
-eos 的 dev-env（`stack.py up`）在 Keycloak、Saleor 和 Odoo 都就绪后对 deploy-compose 的 `inventory/dev` 执行同一套角色。它声明：
+deploy-compose 的 `site.yml` 对 `inventory/dev` 执行：启动本地各栈，等 Keycloak、Saleor 和 Odoo 都就绪后执行同一套角色。它声明：
 
 - 超级管理员：Keycloak 超级管理员邮箱的 Saleor superuser；
 - `Ansible provisioning` App（`MANAGE_PLUGINS`、`MANAGE_PRODUCT_TYPES_AND_ATTRIBUTES`、`MANAGE_PRODUCTS`），令牌声明在

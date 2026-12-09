@@ -16,7 +16,7 @@ services:
     environment:
       - DASHBOARD_URL=http://localhost:9000/
       - ALLOWED_HOSTS=localhost,127.0.0.1,saleor-api
-    # 让 dev-env 与生产 deploy-compose 等 API 就绪后再执行后续步骤
+    # 让 deploy-compose（开发和生产）等 API 就绪后再执行后续步骤
     healthcheck:
       test:
         - CMD
