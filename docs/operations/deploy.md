@@ -6,12 +6,10 @@
 docker compose run --rm saleor-api python3 manage.py migrate
 ```
 
-## 2. 创建超级管理员
+## 2. 超级管理员
 
-```bash
-docker compose run --rm -e DJANGO_SUPERUSER_PASSWORD=admin saleor-api python3 manage.py createsuperuser --noinput --email admin@example.com
-
-```
+超级管理员由 deploy-compose 的 `saleor_eos` 角色按 Keycloak 超级管理员的邮箱建成 Saleor superuser（见 [5. 初始化](#5-初始化)），
+不手工创建。开发环境密码为 `admin`，生产没有本地密码，只能经 Keycloak 登录。
 
 ## 3. 启动
 
@@ -19,7 +17,7 @@ docker compose run --rm -e DJANGO_SUPERUSER_PASSWORD=admin saleor-api python3 ma
 docker compose up
 ```
 
-- Dashboard：http://localhost:9000/ ，配置 OpenID Connect 之前先用 `admin@example.com` / `admin` 登录
+- Dashboard：http://localhost:9000/ ，经 Keycloak 登录（开发环境也可用超级管理员邮箱 / `admin` 登录）
 - API：http://localhost:8000/graphql/
 
 > **生产环境**：
@@ -27,9 +25,6 @@ docker compose up
 > - 所有 `docker compose` 命令都加 `-f docker-compose.yml -f docker-compose.prod.yml`（如
 >   `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d`），不加载开发专用的
 >   `docker-compose.override.yml`。
-> - `--email` 用超级管理员的邮箱，即 keycloak 仓库 `.env` 的 `EOS_SUPER_ADMIN_EMAIL`；
->   `DJANGO_SUPERUSER_PASSWORD` 只在配置 OpenID Connect 之前用，换成强密码。配置之后它经 Keycloak 登录，见
->   [配置 OpenID Connect 插件](oidc-setup.md)。
 
 ## 4. 配置支付
 
@@ -51,33 +46,26 @@ docker compose exec -T saleor-api python3 manage.py install_app --activate --qui
 
 ## 5. 初始化
 
-Keycloak 先按 keycloak 仓库的部署流程初始化：它的 `provision-eos.sh` 把 `saleor-dashboard` client 的 secret 写进本仓库的
-`.env`（`SALEOR_DASHBOARD_CLIENT_SECRET`）。服务启动后执行：
+EOS 需要的 Saleor 配置不在本仓库里做：deploy-compose 的 `saleor_eos` 角色用它的 `zaigu.eos` 模块（Saleor GraphQL API，以及
+GraphQL 做不到的部分用 Saleor ORM）声明，每次执行都收敛到声明状态。生产由 deploy-compose 的 `site.yml` 执行；开发环境由
+eos 的 dev-env（`stack.py up`）在 Keycloak、Saleor 和 Odoo 都就绪后对 deploy-compose 的 `inventory/dev` 执行同一套角色。它声明：
 
-```bash
-./provision-eos.sh
-```
+- 超级管理员：Keycloak 超级管理员邮箱的 Saleor superuser；
+- `Ansible provisioning` App（`MANAGE_PLUGINS`、`MANAGE_PRODUCT_TYPES_AND_ATTRIBUTES`、`MANAGE_PRODUCTS`），令牌声明在
+  deploy-compose 里，用来声明下面的商品类型、分类和插件；
+- 不需要配送的商品类型 `Non Shippable` 和 `Service`，结账时不要求收货地址和配送方式；
+- EOS 服务的分类 `Services` 和套餐的分类 `ServicePackages`（slug `services`、`servicepackages`），EOS 新建时分别归入两者，其余陈列
+  信息由 Saleor 维护；两者的 id 写进 EOS 的 `EOS_SALEOR_CATEGORYSERVICE` 和 `EOS_SALEOR_CATEGORYSERVICEPACKAGE`；
+- OpenID Connect 插件，见 [配置 OpenID Connect 插件](oidc-setup.md)；
+- EOS App 和它的订单 webhook，见 [EOS 接入](eos-setup.md)，令牌写进 EOS 的 `EOS_SALEOR_APPTOKEN`；
+- 开发环境的 Storefront App，令牌写进 storefront 的 `SALEOR_APP_TOKEN`。storefront 只在本地开发中作为 eweb 商城的参考运行，不部署。
+  不需要配送的结账不收地址，storefront 用渠道的默认国家生成账单地址，而 `channel.defaultCountry` 只对 App 和员工可见；没有这个令牌，
+  这类订单会报“无法为此订单确定账单国家”。
 
-它把 [`graphql/`](../../graphql) 里的 mutation 发给 Saleor，依次：
+App 令牌是声明的（开发为固定值，生产在 deploy-compose 的 Vault），不是 Saleor 生成的，所以重复执行不会换令牌。
 
-- 创建不需要配送的商品类型 `Non Shippable` 和 `Service`，结账时不要求收货地址和配送方式；
-- 创建 EOS 服务的分类 `Services` 和套餐的分类 `ServicePackages`，EOS 新建时分别归入两者，其余陈列信息由 Saleor 维护；两者的 id
-  写进 `../eos/.env` 的 `EOS_SALEOR_CATEGORYSERVICE` 和 `EOS_SALEOR_CATEGORYSERVICEPACKAGE`；
-- 配置 OpenID Connect 插件，见 [配置 OpenID Connect 插件](oidc-setup.md)；
-- 创建 EOS App 和它的订单 webhook，见 [EOS 接入](eos-setup.md)，令牌写进 `../eos/.env` 的 `EOS_SALEOR_APPTOKEN`；
-- 设了 `STOREFRONT_ENV_FILE` 时创建 Storefront App，令牌写进那个文件的 `SALEOR_APP_TOKEN`。storefront 只在本地开发中作为 eweb 商城的参考运行，不部署，只有 eos 的 dev-env 会设它。不需要配送的结账不收地址，storefront
-  用渠道的默认国家生成账单地址，而 `channel.defaultCountry` 只对 App 和员工可见；没有这个令牌，这类订单会报“无法为此订单确定账单国家”。
-
-前三步需要的权限 EOS App 没有，由临时的 `EOS provisioning` App 执行，执行完就停用。令牌只在创建时出现一次，目标文件不存在时
-和分类 id 一起打印出来。执行完重启 EOS（本地还有 storefront）。只在全新的 Saleor 上执行一次：再执行会把这些都再建一遍。
-
-> **生产环境**（只需执行一次）：生产开启了出站 IP 过滤（`HTTP_IP_FILTER_ENABLED`），Saleor 不能访问内网地址，所以用环境变量覆盖默认值：
->
-> - `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml`
-> - `KEYCLOAK_PUBLIC_URL` 和 `KEYCLOAK_URL_FOR_SALEOR` 都设为 Keycloak 对外地址，如 `https://<Keycloak 域名>`
-> - `EOS_ORDER_WEBHOOK_URL` 设为 `https://<EOS 域名>/api/webhooks/saleor/order`
-> - 打印出来的 EOS App 令牌和两个分类 id 配在 EOS 的部署环境变量 `EOS_SALEOR_APPTOKEN`、`EOS_SALEOR_CATEGORYSERVICE`、
->   `EOS_SALEOR_CATEGORYSERVICEPACKAGE` 里；生产不设 `STOREFRONT_ENV_FILE`，不创建 Storefront App
+> **生产环境**：生产开启了出站 IP 过滤（`HTTP_IP_FILTER_ENABLED`），Saleor 不能访问内网地址，所以 deploy-compose 把
+> `saleor_eos_keycloak_public_url` 和 `saleor_eos_keycloak_url_for_saleor` 都设为 Keycloak 对外地址，订单 webhook 指向 EOS 的公网地址。
 
 ## 6. 对外提供 API（生产）
 
