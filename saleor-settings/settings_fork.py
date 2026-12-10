@@ -9,3 +9,6 @@ from saleor.settings import *  # noqa: F403
 # mirumee.payments.dummy_credit_card）。前者在每个渠道里默认启用，不付钱也能下单；
 # 支付统一走 Transactions API + 支付 App。
 PLUGINS = [p for p in PLUGINS if not p.startswith("saleor.payment.gateways.dummy")]  # noqa: F405
+
+# TLS 由 caddy 在边界终止；8000 端口仅绑定回环与 zaigu_network，供 EOS 与部署脚本通过明文 HTTP 调用。
+SECURE_SSL_REDIRECT = False
