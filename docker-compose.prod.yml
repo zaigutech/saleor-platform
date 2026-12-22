@@ -16,6 +16,9 @@ x-production-env: &production-env
   # 账户邮件（重置密码等）里允许跳转回的商城域名；租户的商城用自己的域名时加进来。
   ALLOWED_CLIENT_HOSTS: www.zaigu.com
   PLAYGROUND_ENABLED: "False"
+  # backend.env carries development's; production's come from the .env deploy-compose renders.
+  DATABASE_URL: ${DATABASE_URL:?}
+  SECRET_KEY: ${SECRET_KEY:?}
 
 services:
   saleor-api:
