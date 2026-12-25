@@ -1,11 +1,11 @@
 # EOS 接入
 
-deploy-compose 的 `saleor_eos` 角色声明 EOS App 和它的订单 webhook，见 [部署流程](deploy.md#5-初始化)。
+deploy-compose 的 `saleor_eos` 角色声明 EOS App 和它的订单 webhook，见 [部署流程](deploy.md#3-初始化)。
 
 ## EOS App
 
 权限：`MANAGE_ORDERS`、`MANAGE_PRODUCTS`、`MANAGE_USERS`、`MANAGE_STAFF`、`MANAGE_CHECKOUTS`、`MANAGE_CHANNELS`。
-`MANAGE_STAFF` 让 EOS 找到在商城购物的员工账户（如超级管理员）；Saleor 只对它显示员工。令牌在 deploy-compose 里声明，写进 EOS 的
+`MANAGE_STAFF` 让 EOS 找到在商城购物的员工账户（如超级管理员）；Saleor 只对它显示员工。令牌由 Saleor 生成，写进 EOS 的
 `EOS_SALEOR_APPTOKEN`。
 
 ## 订单 webhook
