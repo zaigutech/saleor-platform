@@ -1,32 +1,13 @@
 # fork 的部署流程
 
-## 1. 迁移数据库(middleware目录下执行)
+开发和生产都由 deploy-compose 迁移数据库、启动和初始化，命令见它的[运维手册](../../../deploy-compose/docs/runbook.md)。
 
-```bash
-docker compose run --rm saleor-api python3 manage.py migrate
-```
+## 1. 访问地址（开发环境）
 
-## 2. 超级管理员
-
-超级管理员由 deploy-compose 的 `saleor_eos` 角色按 Keycloak 超级管理员的邮箱建成 Saleor superuser（见 [5. 初始化](#5-初始化)），
-不手工创建。开发环境密码为 `admin`，生产没有本地密码，只能经 Keycloak 登录。
-
-## 3. 启动
-
-```bash
-docker compose up
-```
-
-- Dashboard：http://localhost:9000/ ，经 Keycloak 登录（开发环境也可用超级管理员邮箱 / `admin` 登录）
+- Dashboard：http://localhost:9000/ ，用[超级管理员](../../../keycloak/docs/operations/deploy.md#4-超级管理员)经 Keycloak 登录
 - API：http://localhost:8000/graphql/
 
-> **生产环境**：
->
-> - 所有 `docker compose` 命令都加 `-f docker-compose.yml -f docker-compose.prod.yml`（如
->   `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d`），不加载开发专用的
->   `docker-compose.override.yml`。
-
-## 4. 配置支付
+## 2. 配置支付
 
 结账走 Transactions API，需要一个有 `HANDLE_PAYMENTS` 权限的 App 处理支付 webhook。本地用
 `dummy-payment-app`（随 `docker compose up` 启动，所有支付直接返回成功）。旧 Payments API 的 Dummy
@@ -41,15 +22,12 @@ deploy-compose 的 `saleor_eos` 角色在本地（`inventory/dev` 的 `saleor_eo
 > - 必须带上 `docker-compose.prod.yml`：它加载 `settings_fork.py` 去掉旧 Dummy 插件，漏掉的话旧 Dummy
 >   会在每个渠道默认启用，顾客不付钱就能下单并标记为已支付。
 
-## 5. 初始化
+## 3. 初始化
 
 EOS 需要的 Saleor 配置不在本仓库里做：deploy-compose 的 `saleor_eos` 角色用它的 `zaigu.eos` 模块（Saleor GraphQL API，以及
-GraphQL 做不到的部分用 Saleor ORM）声明，每次执行都收敛到声明状态。生产由 deploy-compose 的 `site.yml` 执行；开发环境由
-deploy-compose 的 `site.yml` 对 `inventory/dev` 执行：启动本地各栈，等 Keycloak、Saleor 和 Odoo 都就绪后执行同一套角色。它声明：
+GraphQL 做不到的部分用 Saleor ORM）声明，每次执行都收敛到声明状态。它声明：
 
-- 超级管理员：Keycloak 超级管理员邮箱的 Saleor superuser；
-- `Ansible provisioning` App（`MANAGE_PLUGINS`、`MANAGE_PRODUCT_TYPES_AND_ATTRIBUTES`、`MANAGE_PRODUCTS`），令牌声明在
-  deploy-compose 里，用来声明下面的商品类型、分类和插件；
+- 超级管理员：Keycloak 超级管理员邮箱的 Saleor superuser，角色用它签发的短期令牌调用 Saleor；
 - 不需要配送的商品类型 `Non Shippable` 和 `Service`，结账时不要求收货地址和配送方式；
 - EOS 服务的分类 `Services` 和套餐的分类 `ServicePackages`（slug `services`、`servicepackages`），EOS 新建时分别归入两者，其余陈列
   信息由 Saleor 维护；两者的 id 写进 EOS 的 `EOS_SALEOR_CATEGORYSERVICE` 和 `EOS_SALEOR_CATEGORYSERVICEPACKAGE`；
@@ -59,12 +37,12 @@ deploy-compose 的 `site.yml` 对 `inventory/dev` 执行：启动本地各栈，
   不需要配送的结账不收地址，storefront 用渠道的默认国家生成账单地址，而 `channel.defaultCountry` 只对 App 和员工可见；没有这个令牌，
   这类订单会报“无法为此订单确定账单国家”。
 
-App 令牌是声明的（开发为固定值，生产在 deploy-compose 的 Vault），不是 Saleor 生成的，所以重复执行不会换令牌。
+App 令牌由 Saleor 生成；重复执行时，原来的令牌仍有效就保留，失效或丢失才换新。
 
 > **生产环境**：生产开启了出站 IP 过滤（`HTTP_IP_FILTER_ENABLED`），Saleor 不能访问内网地址，所以 deploy-compose 把
 > `saleor_eos_keycloak_public_url` 和 `saleor_eos_keycloak_url_for_saleor` 都设为 Keycloak 对外地址，订单 webhook 指向 EOS 的公网地址。
 
-## 6. 对外提供 API（生产）
+## 4. 对外提供 API（生产）
 
 eweb 的商城是静态页面：构建时从这里读商品目录，访客的浏览器再直接调用它查库存和购物车，所以 API 对公网开放在
 `https://commerce.zaigu.com`。匿名请求只能读已发布的商品、渠道里的价格和库存、做结账；写操作、订单、顾客和后台数据都要员工或
