@@ -3,7 +3,7 @@
 # 开发：`docker compose up` 会自动合并本文件（docker-compose.yml + docker-compose.override.yml）。
 # 生产：必须使用 `docker compose -f docker-compose.yml -f docker-compose.prod.yml up` 显式指定文件，
 #       带 -f 时 Compose 不会自动加载本文件，确保生产不受影响。
-# DJANGO_SETTINGS_MODULE 和 settings_fork.py 挂载在 docker-compose.prod.yml 里有同样一份，改动时两边同步。
+# DJANGO_SETTINGS_MODULE、settings_fork.py 挂载和 saleor-worker 的 command 在 docker-compose.prod.yml 里有同样一份，改动时两边同步。
 services:
   saleor-api:
     environment:
@@ -16,6 +16,8 @@ services:
       - ./saleor-settings/settings_fork.py:/app/saleor/settings_fork.py:ro
 
   saleor-worker:
+    # 默认每个 CPU 线程一个子进程，各占约 150 MB 内存。
+    command: celery -A saleor --app=saleor.celeryconf:app worker --loglevel=info -B --concurrency=1
     environment:
       HTTP_IP_FILTER_ENABLED: "False"
       DJANGO_SETTINGS_MODULE: saleor.settings_fork

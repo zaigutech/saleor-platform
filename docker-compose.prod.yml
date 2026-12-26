@@ -2,7 +2,7 @@
 #
 # 生产：`docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d`。
 #       显式指定 -f 时 Compose 不会加载开发专用的 docker-compose.override.yml。
-# DJANGO_SETTINGS_MODULE 和 settings_fork.py 的挂载在 docker-compose.override.yml 里有同样一份，改动时两边同步。
+# DJANGO_SETTINGS_MODULE、settings_fork.py 挂载和 saleor-worker 的 command 在 docker-compose.override.yml 里有同样一份，改动时两边同步。
 #
 # API 对公网的地址是 https://commerce.zaigu.com，由 caddy 反代（见 docs/operations/deploy.md 的「对外提供 API」）；
 # 8000 端口只绑定服务器本机，公网请求只能经过 caddy。
@@ -37,6 +37,8 @@ services:
       - 127.0.0.1:9000:80
 
   saleor-worker:
+    # 默认每个 CPU 线程一个子进程，各占约 150 MB 内存。
+    command: celery -A saleor --app=saleor.celeryconf:app worker --loglevel=info -B --concurrency=1
     environment:
       <<: *production-env
     volumes:
