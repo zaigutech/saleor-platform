@@ -13,8 +13,8 @@ x-production-env: &production-env
   # Saleor 默认 DEBUG=True：出错时把调用栈返回给客户端，并由 Django 自己提供 /media/。
   DEBUG: "False"
   PUBLIC_URL: https://commerce.zaigu.com
-  # 账户邮件（重置密码等）里允许跳转回的商城域名；租户的商城用自己的域名时加进来。
-  ALLOWED_CLIENT_HOSTS: www.zaigu.com
+  # 账户邮件（重置密码等）里允许跳转回的商城域名：开头的点表示放行所有二级域名，每个租户的商城各用一个。
+  ALLOWED_CLIENT_HOSTS: .zaigu.com
   PLAYGROUND_ENABLED: "False"
   # backend.env carries development's; production's come from the .env deploy-compose renders.
   DATABASE_URL: ${DATABASE_URL:?}
