@@ -62,5 +62,5 @@ caddy 仓库的 `srv_commerce` 在 `zaigu_network` 上为 `commerce.zaigu.com` �
 暂不限流：Saleor 只限制单个查询的成本（50000），不限请求频率；流量起来后在 caddy 里按客户端 IP 限流（需要带
 `caddy-ratelimit` 模块的构建）。
 
-租户的商城用自己的域名时，把它加进 `ALLOWED_CLIENT_HOSTS`（账户邮件里允许跳转回的域名）。跨域不做限制
+账户邮件里的链接只能跳转回 `zaigu.com` 的二级域名（`ALLOWED_CLIENT_HOSTS`），新租户不用改。跨域不做限制
 （`ALLOWED_GRAPHQL_ORIGINS` 保持 `*`）：API 本就公开，登录态放在请求头的令牌里而不是 cookie，限制来源挡不住任何人。
