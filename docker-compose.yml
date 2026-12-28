@@ -3,7 +3,6 @@ services:
     image: ghcr.io/saleor/saleor:3.23
     ports:
       - 8000:8000
-    restart: on-failure:5
     stdin_open: true
     tty: true
     volumes:
@@ -33,12 +32,10 @@ services:
     image: ghcr.io/saleor/saleor-dashboard:3.23
     ports:
       - 9000:80
-    restart: on-failure:5
 
   saleor-worker:
     image: ghcr.io/saleor/saleor:3.23
     command: celery -A saleor --app=saleor.celeryconf:app worker --loglevel=info -B
-    restart: on-failure:5
     env_file:
       - common.env
       - backend.env
