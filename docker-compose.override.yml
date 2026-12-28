@@ -27,7 +27,7 @@ services:
   dummy-payment-app:
     image: python:3.12-alpine
     command: python /app/server.py
-    restart: unless-stopped
+    restart: on-failure:5
     environment:
       PORT: "3000"
       DUMMY_PAYMENT_APP_ID: saleor.io.dummy-payment-app
