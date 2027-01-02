@@ -1,66 +1,49 @@
 # fork 的部署流程
 
-开发和生产都由 deploy-compose 迁移数据库、启动和初始化，命令见它的[运维手册](../../../deploy-compose/docs/runbook.md)。
+Saleor 由 [k8s-gitops](../../../k8s-gitops) 部署到各集群，用官方镜像，清单在它的 `apps/saleor/`，各环境的差异在 `clusters/<环境>/saleor/`。本文的文件名都指那里的。
 
-## 1. 访问地址（开发环境）
+## 1. 访问地址（集群 `dev`）
 
-- Dashboard：http://localhost:9000/ ，用[超级管理员](../../../keycloak/docs/operations/deploy.md#4-超级管理员)经 Keycloak 登录
+- Dashboard：http://localhost:8000/dashboard/ ，用[超级管理员](../../../keycloak/docs/operations/deploy.md#4-超级管理员)经 Keycloak 登录
 - API：http://localhost:8000/graphql/
 
 ## 2. 配置支付
 
-结账走 Transactions API，需要一个有 `HANDLE_PAYMENTS` 权限的 App 处理支付 webhook。本地用
-`dummy-payment-app`（随 `docker compose up` 启动，所有支付直接返回成功）。旧 Payments API 的 Dummy
-插件已由 [`saleor-settings/settings_fork.py`](../../saleor-settings/settings_fork.py) 去掉，不用处理。
+结账走 Transactions API，需要一个有 `HANDLE_PAYMENTS` 权限的 App 处理支付 webhook。`dev` 里用模拟的支付应用
+（`clusters/dev/saleor/dummy-payments.py`），一律直接返回扣款成功，由 `install-dummy-payments.py` 在每次启动时装好。旧 Payments API 的 Dummy
+插件在每个渠道默认启用，顾客不付钱就能下单，所以各环境都用 `apps/saleor/settings_fork.py` 去掉。
 
-deploy-compose 的 `saleor_eos` 角色在本地（`inventory/dev` 的 `saleor_eos_manifest_apps`）安装并启用它，权限
-（`HANDLE_PAYMENTS`）取自它的 manifest；已装过的按 manifest 声明的 identifier 认出，不会重复安装。
-
-> **生产环境**：
->
-> - 不装 dummy-payment-app（生产不加载 `docker-compose.override.yml`，它不会启动），改装真实支付 App。
-> - 必须带上 `docker-compose.prod.yml`：它加载 `settings_fork.py` 去掉旧 Dummy 插件，漏掉的话旧 Dummy
->   会在每个渠道默认启用，顾客不付钱就能下单并标记为已支付。
+> **生产环境**：没有模拟的支付应用，要接入真实的支付 App；接入之前，商城的结账停在付款这一步。
 
 ## 3. 初始化
 
-EOS 需要的 Saleor 配置不在本仓库里做：deploy-compose 的 `saleor_eos` 角色用它的 `zaigu.eos` 模块（Saleor GraphQL API，以及
-GraphQL 做不到的部分用 Saleor ORM）声明，每次执行都收敛到声明状态。它声明：
+EOS 和 Keycloak 需要的 Saleor 配置由 `apps/saleor/integrate.py` 用 Saleor ORM 声明，每次启动、提供服务之前执行，不在后台改。它声明：
 
-- 超级管理员：Keycloak 超级管理员邮箱的 Saleor superuser，角色用它签发的短期令牌调用 Saleor；
+- 超级管理员：Keycloak 超级管理员邮箱的 Saleor superuser，没有密码；
 - 不需要配送的商品类型 `Non Shippable` 和 `Service`，结账时不要求收货地址和配送方式；
 - EOS 服务的分类 `Services` 和套餐的分类 `ServicePackages`（slug `services`、`servicepackages`），EOS 新建时分别归入两者，其余陈列
-  信息由 Saleor 维护；两者的 id 写进 EOS 的 `EOS_SALEOR_CATEGORYSERVICE` 和 `EOS_SALEOR_CATEGORYSERVICEPACKAGE`；
+  信息由 Saleor 维护；两者的 ID 固定，EOS 靠它认；
 - OpenID Connect 插件，见 [配置 OpenID Connect 插件](oidc-setup.md)；
-- EOS App 和它的订单 webhook，见 [EOS 接入](eos-setup.md)，令牌写进 EOS 的 `EOS_SALEOR_APPTOKEN`；
-- 开发环境的 Storefront App，令牌写进 storefront 的 `SALEOR_APP_TOKEN`。storefront 只在本地开发中作为 eweb 商城的参考运行，不部署。
-  不需要配送的结账不收地址，storefront 用渠道的默认国家生成账单地址，而 `channel.defaultCountry` 只对 App 和员工可见；没有这个令牌，
-  这类订单会报“无法为此订单确定账单国家”。
+- EOS App 和它的订单 webhook，见 [EOS 接入](eos-setup.md)。
 
-App 令牌由 Saleor 生成；重复执行时，原来的令牌仍有效就保留，失效或丢失才换新。
+App 的令牌预先生成，写在 k8s-gitops 里 Saleor 和 EOS 各自的 `secrets.sops.yaml`；本机运行的 EOS 用 `scripts/dev-secrets.sh` 取得。
 
-> **生产环境**：生产开启了出站 IP 过滤（`HTTP_IP_FILTER_ENABLED`），Saleor 不能访问内网地址，所以 deploy-compose 把
-> `saleor_eos_keycloak_public_url` 和 `saleor_eos_keycloak_url_for_saleor` 都设为 Keycloak 对外地址，订单 webhook 指向 EOS 的公网地址。
+> **生产环境**：生产开启了出站 IP 过滤（`HTTP_IP_FILTER_ENABLED`），Saleor 不能访问内网地址，所以对 Keycloak 和 EOS 都用公网地址。
+> `dev` 和 `test` 关掉了它，用集群内的地址；`dev` 里的 `eos.eos` 指向本机运行的 EOS。
 
 ## 4. 对外提供 API（生产）
 
 eweb 的商城是静态页面：构建时从这里读商品目录，访客的浏览器再直接调用它查库存和购物车，所以 API 对公网开放在
 `https://commerce.zaigu.com`。匿名请求只能读已发布的商品、渠道里的价格和库存、做结账；写操作、订单、顾客和后台数据都要员工或
-App 的令牌。`docker-compose.prod.yml` 为此：
+App 的令牌。为此：
 
 - 关掉 Saleor 默认开着的 `DEBUG`（否则出错时把调用栈返回给客户端），关掉 GraphQL Playground；
-- 把 `PUBLIC_URL` 设为这个地址，商品图片和缩略图的链接都指向它；
-- API 的 8000 端口只绑定服务器本机，公网请求只能经过 caddy。
+- 把 `PUBLIC_URL` 设为这个地址，商品图片和缩略图的链接都指向它。
 
-caddy 仓库的 `srv_commerce` 在 `zaigu_network` 上为 `commerce.zaigu.com` 终止 TLS，只对公网开放这些路径，其余一律 404：
+集群的 Gateway 为 `commerce.zaigu.com` 终止 TLS，只放行 `apps/saleor/route.yaml` 列出的路径：GraphQL API、缩略图、图片和 `/.well-known/jwks.json`
+（Saleor 的公钥，外部的支付 App 用它校验 webhook 签名）。图片由同一个 Pod 里的 nginx 直接读，`DEBUG` 关掉后 Saleor 不提供这些文件。
 
-- `/graphql/`：反代到 `saleor-api:8000`；
-- `/thumbnail/*`：反代到 `saleor-api:8000`，它生成缩略图后重定向到 `/media/`；
-- `/.well-known/jwks.json`：反代到 `saleor-api:8000`，Saleor 的公钥，外部的支付 App 用它校验 webhook 签名；
-- `/media/*`：由 caddy 直接读媒体目录 `/mnt/data/saleor`（只读挂进 caddy 容器；`DEBUG` 关掉后 Saleor 不再提供这些文件）。
-
-暂不限流：Saleor 只限制单个查询的成本（50000），不限请求频率；流量起来后在 caddy 里按客户端 IP 限流（需要带
-`caddy-ratelimit` 模块的构建）。
+暂不限流：Saleor 只限制单个查询的成本（50000），不限请求频率；流量起来后在入口按客户端 IP 限流。
 
 账户邮件里的链接只能跳转回 `www.zaigu.com` 和各租户的 `<租户>.app.zaigu.com`（`ALLOWED_CLIENT_HOSTS`），新租户不用改。跨域不做限制
 （`ALLOWED_GRAPHQL_ORIGINS` 保持 `*`）：API 本就公开，登录态放在请求头的令牌里而不是 cookie，限制来源挡不住任何人。
